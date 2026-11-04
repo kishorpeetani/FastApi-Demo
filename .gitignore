@@ -258,3 +258,4 @@ cython_debug/
 
 *.vscode
 *.code-workspace
+cmds.bat

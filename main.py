@@ -1,4 +1,4 @@
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import database_models
 from models import Product
@@ -52,33 +52,33 @@ def get_all_products(db: Session = Depends(get_db)):
     db_products = db.query(database_models.Product).all()
     return db_products
 
-@app.get("/product/{id}")
+@app.get("/products/{id}")
 def get_product_by_id(id: int, db: Session = Depends(get_db)):
     db_product = find_product_by_id(id=id, db=db)
 
     if db_product:
         return db_product
     
-    return "Product Not Found"
+    raise HTTPException(status_code=404, detail="Product not found")
 
-@app.post("/product")
+@app.post("/products")
 def add_product(product: Product, db: Session = Depends(get_db)):
     db_product = find_product_by_id(id=product.id, db=db)
         
     if db_product:
-        return "Product Already Exists..."
+        raise HTTPException(status_code=409, detail="Product Already Exists...") 
             
     db.add(database_models.Product(**product.model_dump()))
     db.commit()
 
-    return "Product Added..."
+    return {"message": "Product Added..."}
 
-@app.put("/product")
+@app.put("/products")
 def update_product(product: Product, db: Session = Depends(get_db)):
     db_product = find_product_by_id(id=product.id, db=db)
             
     if not db_product:
-        return "Product Doesnot Exists..."
+        raise HTTPException(status_code=404, detail="Product not found")
     
     db_product.name = product.name
     db_product.description = product.description
@@ -88,16 +88,16 @@ def update_product(product: Product, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(db_product)
 
-    return "Product updated..."
+    return {"message": "Product updated..."}
 
-@app.delete("/product/{id}")
+@app.delete("/products/{id}")
 def delete_product(id: int, db: Session = Depends(get_db)):
     db_product = find_product_by_id(id=id, db=db)
 
     if not db_product:
-        return "Product not found"
+        raise HTTPException(status_code=404, detail="Product not found") 
 
     db.delete(db_product)
     db.commit()
-    
-    return "Product deleted..."
+
+    return { "message": "Product deleted..."}

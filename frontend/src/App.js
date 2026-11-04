@@ -4,7 +4,7 @@ import "./App.css";
 import TaglineSection from "./TaglineSection";
 
 const api = axios.create({
-  baseURL: "http://localhost:8000",
+  baseURL: process.env.SERVER_URL,
 });
 
 function App() {
@@ -136,7 +136,7 @@ function App() {
     setError("");
     try {
       if (editId) {
-        await api.put(`/products/${editId}`, {
+        await api.put(`/products`, {
           ...form,
           id: Number(form.id),
           price: Number(form.price),
@@ -144,7 +144,7 @@ function App() {
         });
         setMessage("Product updated successfully");
       } else {
-        await api.post("/products/", {
+        await api.post("/products", {
           ...form,
           id: Number(form.id),
           price: Number(form.price),
