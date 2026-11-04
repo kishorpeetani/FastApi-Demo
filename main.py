@@ -1,8 +1,9 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import database_models
 from models import Product
 from database import session, engine
+from sqlalchemy.orm import Session
 
 app = FastAPI()
 
@@ -24,46 +25,79 @@ products = [
     Product(id=4, name="Table", description="A wooden table", price=199.99, quantity=20),
 ]
 
+def get_db():
+    db = session()
+    try:
+        yield db
+    finally:
+        db.close()
+
 def init_db():
     db = session()
+    count = db.query(database_models.Product).count()
 
-    for product in products:
-        db.add(database_models.Product(**product.model_dump()))
+    if count == 0:
+        for product in products:
+            db.add(database_models.Product(**product.model_dump()))
 
-    db.commit()
+        db.commit()
 
 init_db()
 
-@app.get("/")
-def greet():
-    return "Welcome to the page !!"
+def find_product_by_id(id: int, db: Session):
+    return db.query(database_models.Product).filter(database_models.Product.id == id).first()
 
 @app.get("/products")
-def get_all_products():
-    return products
+def get_all_products(db: Session = Depends(get_db)):
+    db_products = db.query(database_models.Product).all()
+    return db_products
 
-@app.put("/product")
-def add_product(product: Product):
-    for i in range(len(products)):
-        if product.id == products[i].id:
-            return "Product Already Exists..."
+@app.get("/product/{id}")
+def get_product_by_id(id: int, db: Session = Depends(get_db)):
+    db_product = find_product_by_id(id=id, db=db)
+
+    if db_product:
+        return db_product
+    
+    return "Product Not Found"
+
+@app.post("/product")
+def add_product(product: Product, db: Session = Depends(get_db)):
+    db_product = find_product_by_id(id=product.id, db=db)
+        
+    if db_product:
+        return "Product Already Exists..."
             
-    products.append(product)
+    db.add(database_models.Product(**product.model_dump()))
+    db.commit()
 
     return "Product Added..."
 
-@app.post("/product")
-def update_product(product: Product):
-    for i in range(len(products)):
-        if product.id == products[i].id:
-            products[i] = product
-            return "Product updated..."
-    return "Product not found"
+@app.put("/product")
+def update_product(product: Product, db: Session = Depends(get_db)):
+    db_product = find_product_by_id(id=product.id, db=db)
+            
+    if not db_product:
+        return "Product Doesnot Exists..."
+    
+    db_product.name = product.name
+    db_product.description = product.description
+    db_product.price = product.price
+    db_product.quantity = product.quantity
+
+    db.commit()
+    db.refresh(db_product)
+
+    return "Product updated..."
 
 @app.delete("/product/{id}")
-def delete_product(id: int):
-    for i in range(len(products)):
-        if id == products[i].id:
-            products.pop(i)
-            return "Product deleted..."
-    return "Product not found"
+def delete_product(id: int, db: Session = Depends(get_db)):
+    db_product = find_product_by_id(id=id, db=db)
+
+    if not db_product:
+        return "Product not found"
+
+    db.delete(db_product)
+    db.commit()
+    
+    return "Product deleted..."
