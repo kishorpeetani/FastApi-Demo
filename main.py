@@ -1,12 +1,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from models import Product
-from database import session, engine
-import database_models
 
 app = FastAPI()
-
-database_models.base.metadata.create_all(bind=engine)
 
 app.add_middleware(
     CORSMiddleware,
@@ -24,31 +20,12 @@ products = [
     Product(id=4, name="Table", description="A wooden table", price=199.99, quantity=20),
 ]
 
-def init_db():
-    db = session()
-
-    count = db.query(database_models.Product).count
-
-    if count == 0:
-        for product in products:
-            db.add(database_models.Product(**product.model_dump()))
-
-        db.commit()
-
-init_db()
-
 @app.get("/")
 def greet():
     return "Welcome to the page !!"
 
-products = [
-    Product(id=1, name="phone", description="Budget smart phone", price=299, quantity=20),
-    Product(id=2, name="Asus Lap", description="Laptop", price=29999, quantity=5)
-]
-
 @app.get("/products")
 def get_all_products():
-    db = session()
     return products
 
 @app.put("/product")
@@ -69,10 +46,10 @@ def update_product(product: Product):
             return "Product updated..."
     return "Product not found"
 
-@app.delete("/product")
+@app.delete("/product/{id}")
 def delete_product(id: int):
     for i in range(len(products)):
         if id == products[i].id:
-            products.delete(i)
+            products.pop(i)
             return "Product deleted..."
     return "Product not found"
